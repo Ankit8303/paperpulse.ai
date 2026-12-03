@@ -87,10 +87,15 @@ app.use((err, req, res, next) => {
   res.status(500).json({ error: "Internal server error.", details: err.message });
 });
 
-// Launch server
-app.listen(PORT, () => {
-  console.log(`====================================================`);
-  console.log(`PaperPulse Backend Server running on http://localhost:${PORT}`);
-  console.log(`Active Environment: ${process.env.NODE_ENV || "development"}`);
-  console.log(`====================================================`);
-});
+// Vercel imports the Express app as a serverless handler.
+// Keep the listener only for local / traditional Node deployments.
+if (!process.env.VERCEL) {
+  app.listen(PORT, () => {
+    console.log(`====================================================`);
+    console.log(`PaperPulse Backend Server running on http://localhost:${PORT}`);
+    console.log(`Active Environment: ${process.env.NODE_ENV || "development"}`);
+    console.log(`====================================================`);
+  });
+}
+
+export default app;
