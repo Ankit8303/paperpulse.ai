@@ -17,6 +17,11 @@
 
 ---
 
+<p align="center">
+  <a href="https://paperpulse-ai-virid.vercel.app/"><strong>🚀 Live Demo</strong></a> ·
+  <a href="https://github.com/Ankit8303/paperpulse.ai"><strong>📦 GitHub Repository</strong></a>
+</p>
+
 ## 📖 Overview
 
 **PaperPulse AI** is a full-stack **MERN** Retrieval-Augmented Generation (RAG) platform that lets users upload PDF, TXT, and Markdown documents, chat with them, generate interactive study quizzes and flashcards, inspect semantic chunks, and compare multiple documents. It combines **Google Gemini embeddings**, **Groq's ultra-fast inference**, and **Pinecone / in-memory vector storage** to deliver accurate, sub-second answers grounded in your documents.
@@ -213,11 +218,12 @@ Open **http://localhost:5173**.
 
 ## 🌐 Deployment
 
-- **Backend:** Deploy `backend/` to Render and configure the environment variables from `.env.example`.
-- **Frontend:** Deploy `frontend/` to Vercel and set `VITE_API_URL` to your Render backend URL.
+- **Live Application:** [PaperPulse AI](https://paperpulse-ai-virid.vercel.app/)
+- **Source Code:** [GitHub Repository](https://github.com/Ankit8303/paperpulse.ai)
+- **Backend:** Vercel (`backend-ffwe.vercel.app`)
+- **Frontend:** Vercel (`paperpulse-ai-virid.vercel.app`)
 
 ---
-
 ## 📄 License
 
 This project is open source and available under the [MIT License](LICENSE).
