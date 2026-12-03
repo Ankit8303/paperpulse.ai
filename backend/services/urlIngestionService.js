@@ -1,11 +1,14 @@
 import path from "path";
 import fs from "fs";
+import os from "os";
 import * as cheerio from "cheerio";
 import { processDocument, processTextDocument } from "./ragService.js";
 import { detectFileType } from "./multimodalService.js";
 import Document from "../models/Document.js";
 
-const uploadsDir = path.resolve("uploads");
+const uploadsDir = process.env.VERCEL
+  ? path.join(os.tmpdir(), "paperpulse-uploads")
+  : path.resolve("uploads");
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
