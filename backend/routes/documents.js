@@ -1,7 +1,9 @@
 import express from "express";
 import multer from "multer";
 import path from "path";
+import os from "os";
 import fs from "fs";
+import { fileURLToPath } from "url";
 import jwt from "jsonwebtoken";
 import { verifyToken } from "@clerk/express";
 import authMiddleware from "../middleware/auth.js";
@@ -20,8 +22,13 @@ import Chat from "../models/Chat.js";
 
 const router = express.Router();
 
-// Ensure local uploads directory exists
-const uploadsDir = path.resolve("uploads");
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+
+// Ensure uploads directory exists (use tmpdir on serverless read-only environments like Vercel)
+const uploadsDir = process.env.VERCEL
+  ? path.join(os.tmpdir(), "paperpulse-uploads")
+  : path.resolve(__dirname, "../uploads");
 if (!fs.existsSync(uploadsDir)) {
   fs.mkdirSync(uploadsDir, { recursive: true });
 }
@@ -41,9 +48,20 @@ const upload = multer({
   limits: { fileSize: 50 * 1024 * 1024 } // 50MB limit for rich media, audio & video
 });
 
+const handleFileUpload = (req, res, next) => {
+  upload.single("file")(req, res, (err) => {
+    if (!err) return next();
+    const status = err.code === "LIMIT_FILE_SIZE" ? 413 : 400;
+    const msg = err.code === "LIMIT_FILE_SIZE"
+      ? "File exceeds the 50MB upload limit."
+      : err.message || "Invalid file upload request.";
+    return res.status(status).json({ error: msg, details: msg });
+  });
+};
+
 // Route: POST /api/upload
 // Universal Omnimodal Ingestion: accepts PDF, Images, Audio, Video, CSV, Code, Markdown, TXT
-router.post("/upload", authMiddleware, upload.single("file"), async (req, res) => {
+router.post("/upload", authMiddleware, handleFileUpload, async (req, res) => {
   try {
     const file = req.file;
 
@@ -97,6 +115,13 @@ router.post("/upload", authMiddleware, upload.single("file"), async (req, res) =
       }
     });
   } catch (error) {
+    if (req.file?.path && fs.existsSync(req.file.path)) {
+      try {
+        fs.unlinkSync(req.file.path);
+      } catch (cleanupErr) {
+        console.warn("[Upload] Failed to clean up temporary file:", cleanupErr.message);
+      }
+    }
     console.error("Upload error:", error);
     res.status(500).json({ error: "Failed to process file.", details: error.message });
   }

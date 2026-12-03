@@ -86,6 +86,7 @@ export default function DocumentManager({
   const handleFileChange = (e) => {
     if (e.target.files && e.target.files[0]) {
       uploadFile(e.target.files[0]);
+      e.target.value = "";
     }
   };
 
@@ -111,9 +112,14 @@ export default function DocumentManager({
     setUploadStatus("uploading");
     setStatusMessage(`Uploading ${file.name}...`);
 
+    const docId =
+      typeof crypto !== "undefined" && crypto.randomUUID
+        ? crypto.randomUUID()
+        : `${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+
     const formData = new FormData();
     formData.append("file", file);
-    formData.append("documentId", Math.random().toString(36).substring(7));
+    formData.append("documentId", docId);
 
     // Adaptive processing stages based on modality
     let statusSequence = [];
@@ -163,9 +169,8 @@ export default function DocumentManager({
 
     try {
       const response = await axios.post(`${API_URL}/api/upload`, formData, {
-        headers: { 
-          Authorization: `Bearer ${token}`,
-          "Content-Type": "multipart/form-data"
+        headers: {
+          Authorization: `Bearer ${token}`
         }
       });
 
@@ -181,7 +186,11 @@ export default function DocumentManager({
     } catch (error) {
       console.error("Upload error:", error);
       setUploadStatus("error");
-      const errorMsg = error.response?.data?.error || "Failed to process file.";
+      const errorMsg =
+        error.response?.data?.details ||
+        error.response?.data?.error ||
+        error.message ||
+        "Failed to process file.";
       setStatusMessage(errorMsg);
     }
   };

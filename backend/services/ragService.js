@@ -90,6 +90,41 @@ export async function getOrRehydrateDocument(documentId, needVectorStore = false
 }
 
 /**
+ * Fallback OCR / text extraction for scanned or complex PDFs via Gemini 2.5 Flash.
+ */
+async function extractPdfWithGeminiOCR(fileBuffer, apiKey, filename) {
+  console.log(`[RAG Service] Running Gemini PDF OCR fallback for "${filename}"...`);
+  const base64Data = fileBuffer.toString("base64");
+  const response = await fetch(
+    `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${apiKey}`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        contents: [
+          {
+            parts: [
+              { inlineData: { mimeType: "application/pdf", data: base64Data } },
+              {
+                text: `Extract and transcribe all readable text, headings, tables, and visual content from this PDF (${filename}) in clean Markdown.`
+              }
+            ]
+          }
+        ]
+      })
+    }
+  );
+
+  if (!response.ok) {
+    const errText = await response.text();
+    throw new Error(`PDF OCR fallback failed (${response.status}): ${errText}`);
+  }
+
+  const data = await response.json();
+  return data.candidates?.[0]?.content?.parts?.[0]?.text || "";
+}
+
+/**
  * Extracts text and structured semantic data from any media buffer (Image, Audio, Video, CSV, Code, PDF, TXT, MD),
  * splits it into timestamped/contextual chunks, and stores the embeddings.
  */
@@ -137,9 +172,20 @@ export async function processDocument(fileBuffer, documentId, filename = "", mim
     const lowerName = (filename || "").toLowerCase();
     if (lowerName.endsWith(".txt") || lowerName.endsWith(".md")) {
       rawText = fileBuffer.toString("utf-8");
+    } else if (lowerName.endsWith(".pdf") || resolvedMime === "application/pdf") {
+      try {
+        const pdfData = await pdfParse(fileBuffer);
+        rawText = pdfData.text || "";
+      } catch (pdfErr) {
+        console.warn(`[RAG Service] pdf-parse failed for "${filename}", trying Gemini OCR fallback:`, pdfErr.message);
+      }
+
+      // Scanned or image-only PDF fallback via Gemini 2.5 Flash multimodal PDF comprehension
+      if (!rawText || rawText.trim().length === 0) {
+        rawText = await extractPdfWithGeminiOCR(fileBuffer, apiKey, filename);
+      }
     } else {
-      const pdfData = await pdfParse(fileBuffer);
-      rawText = pdfData.text;
+      throw new Error(`Unsupported document format for "${filename}". Supported: PDF, TXT, MD, images, audio, video, CSV/TSV/JSON, and code files.`);
     }
 
     if (!rawText || rawText.trim().length === 0) {
