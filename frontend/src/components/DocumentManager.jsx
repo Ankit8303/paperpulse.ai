@@ -186,11 +186,9 @@ export default function DocumentManager({
     } catch (error) {
       console.error("Upload error:", error);
       setUploadStatus("error");
-      const errorMsg =
-        error.response?.data?.details ||
-        error.response?.data?.error ||
-        error.message ||
-        "Failed to process file.";
+      const errorMsg = error.response
+        ? (error.response.data?.details || error.response.data?.error || `Upload failed (HTTP ${error.response.status}).`)
+        : `Cannot reach backend at ${API_URL}. Check VITE_API_URL, backend server status, and CORS.`;
       setStatusMessage(errorMsg);
     }
   };
